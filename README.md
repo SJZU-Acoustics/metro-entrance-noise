@@ -1,12 +1,10 @@
 # Spatial priorities for noise management at urban metro entrances by day and night
 
-**Data availability.** The analysis on this branch uses a revised 11-sheet workbook. Its release on [Mendeley Data](https://doi.org/10.17632/7rwt35tchz) is pending. To reproduce the analysis with the currently available eight-sheet dataset, use the [code for the public version 2 workbook](https://github.com/SJZU-Acoustics/metro-entrance-noise/tree/6804786cb76051aa4b81166ff7b84876ae759aa2).
-
 ## Reproduction
 
 Use R 4.5 or later with tidyverse, patchwork, scales, digest and ragg. Use Python 3.11 or later with openpyxl, numpy, pandas, scipy, scikit-learn, statsmodels, libpysal, esda and spreg. The plots use Helvetica. Other fonts and graphics environments can give different PNG bytes.
 
-1. Place the revised Shenyang_metro_entrance_integrated_data.xlsx in data/. The loader checks for the recording dates, weekday profiles and matched activity before running any analysis.
+1. Place Shenyang_metro_entrance_integrated_data.xlsx from [Mendeley Data](https://doi.org/10.17632/7rwt35tchz) in data/. The workbook contains 11 sheets, including the recording dates, weekday profiles and date-matched activity.
 2. Run `Rscript run_all.R` from this directory. The default interpreter is python3 on PATH. Set P11_PYTHON to select another interpreter. No network access or additional survey files are needed.
 3. Look in output/figures/ for seven main and two supplementary figures. The three main and nineteen supplementary table bodies are in output/tables/. The si/ subdirectories contain the supplementary material.
 
@@ -22,4 +20,4 @@ In intermediate/priority_checks/, objectives.csv gives 13 selection rules at siz
 
 ## Verification
 
-Each run regenerates intermediate results and logs data reads in verification/input_reads.txt. The 13 checks in code/verify_integrated.R write integrated_verification.csv under intermediate/analysis_39_persistent_error/outcome/ if all assertions pass. The additional analysis checks the weekday mean, matched hours, alignment bounds, ordering, list sizes and coverage against the separate selection analysis. A clean run with the revised workbook reproduced all nine PNGs and 22 LaTeX table bodies byte for byte in the manuscript build environment.
+Each run regenerates intermediate results and logs data reads in verification/input_reads.txt. The 13 checks in code/verify_integrated.R write integrated_verification.csv under intermediate/analysis_39_persistent_error/outcome/ if all assertions pass. The additional analysis checks the weekday mean, matched hours, alignment bounds, ordering, list sizes and coverage against the separate selection analysis. A clean run with the 11-sheet workbook reproduced all nine PNGs and 22 LaTeX table bodies byte for byte in the manuscript build environment.

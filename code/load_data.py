@@ -52,18 +52,14 @@ def cell_text(v) -> str:
 
 def main() -> None:
     if not XLSX.exists():
-        sys.exit(f"Missing workbook: {XLSX}\nSee data/README.md for the required version.")
+        sys.exit(f"Workbook not found: {XLSX}\nDownload it from Mendeley Data (DOI 10.17632/7rwt35tchz) and place it in data/ — see data/README.md")
     OUT.mkdir(parents=True, exist_ok=True)
     wb = openpyxl.load_workbook(XLSX, read_only=True, data_only=True)
     SHEETS.update({"validation_clips":"../validation_clips.csv", "collocation_pairs":"../collocation_pairs.csv"})
     missing = sorted(set(SHEETS) - set(wb.sheetnames))
     if missing:
         wb.close()
-        sys.exit(
-            "This analysis needs the revised 11-sheet workbook. "
-            f"Missing sheets: {', '.join(missing)}. "
-            "For Mendeley Data version 2 use commit 6804786. See data/README.md."
-        )
+        sys.exit(f"Missing workbook sheets: {', '.join(missing)}. See data/README.md.")
     for sheet, fname in SHEETS.items():
         ws = wb[sheet]
         rows = ws.iter_rows(values_only=True)
