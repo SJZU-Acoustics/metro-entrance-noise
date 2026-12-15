@@ -2,38 +2,11 @@ suppressPackageStartupMessages({
   library(tidyverse)
 })
 
-# Paths are relative to the repository root; python run_all.py runs every module there.
+# Paths are relative to the repository root; Rscript run_all.R runs every module there.
 data_dir <- file.path("intermediate", "clean")
 out_dir <- file.path("intermediate", "analysis")
 if (!dir.exists(data_dir)) stop("Run from the repository root after code/load_data.py has built intermediate/clean/", call. = FALSE)
 dir.create(out_dir, showWarnings = FALSE, recursive = TRUE)
-
-theme_pub <- function(base_size = 9, axis_title_size = 10) {
-  theme_classic(base_size = base_size, base_family = "Helvetica") %+replace%
-    theme(
-      axis.line = element_line(colour = "black", linewidth = 0.4),
-      axis.ticks = element_line(colour = "black", linewidth = 0.35),
-      axis.ticks.length = unit(0.10, "cm"),
-      axis.title = element_text(size = axis_title_size, colour = "black"),
-      axis.text = element_text(size = base_size, colour = "black"),
-      legend.text = element_text(size = base_size),
-      legend.title = element_blank(),
-      legend.key = element_blank(),
-      panel.grid = element_blank(),
-      plot.title = element_blank(),
-      plot.background = element_rect(fill = "white", colour = NA),
-      panel.background = element_rect(fill = "white", colour = NA)
-    )
-}
-
-period_hours <- list(
-  day = 7:22,
-  night = c(23, 0:6),
-  peak = c(7, 8, 17, 18),
-  offpeak = 10:16
-)
-
-safe_log1p <- function(x) log1p(pmax(as.numeric(x), 0))
 
 make_folds <- function(n, k = 5, repeats = 100, seed = 20260529) {
   set.seed(seed)
@@ -99,39 +72,7 @@ noise <- read_csv(file.path(data_dir, "noise_metrics_station.csv"), show_col_typ
   select(station_key, laeq_24h_leq_db_a, lday_leq_db_a, lnight_leq_db_a, lpeak_leq_db_a, linter_peak_leq_db_a)
 master <- read_csv(file.path(data_dir, "station_master.csv"), show_col_types = FALSE) %>%
   mutate(poi_total_density_300m = rowSums(across(ends_with("_poi_density_300m")), na.rm = TRUE))
-panel <- read_csv(file.path(data_dir, "station_hour_panel.csv"), show_col_types = FALSE) %>%
-  mutate(pop_heat_50m = as.numeric(pop_heat_50m))
-
-heat_features <- imap_dfr(period_hours, function(hours, period_name) {
-  panel %>%
-    filter(hour %in% hours) %>%
-    group_by(station_key) %>%
-    summarise(value = mean(pop_heat_50m, na.rm = TRUE), .groups = "drop") %>%
-    mutate(period_feature = paste0("heat_", period_name, "_mean"))
-}) %>%
-  pivot_wider(names_from = period_feature, values_from = value)
-
-data <- master %>%
-  select(
-    station_key, line_name, station_type_code, day_type,
-    sound_traffic_share, sound_natural_share, sound_human_share,
-    `100m_urban_arterial_road_density_m_m`,
-    `500m_parks_green_space_land_pct`,
-    `500m_residential_land_pct`,
-    `500m_commercial_services_land_pct`,
-    `300m_parks_green_space_land_pct`,
-    `100m_shannon_entropy_index`,
-    poi_total_density_300m,
-    `500_ndvi`
-  ) %>%
-  left_join(heat_features, by = "station_key") %>%
-  left_join(noise, by = "station_key") %>%
-  mutate(
-    across(starts_with("heat_"), safe_log1p),
-    line_name = factor(line_name),
-    station_type_code = factor(station_type_code),
-    day_type = factor(day_type)
-  )
+data <- left_join(master, noise, by = "station_key")
 
 outcomes <- c("laeq_24h_leq_db_a", "lday_leq_db_a", "lnight_leq_db_a", "lpeak_leq_db_a", "linter_peak_leq_db_a")
 outcome_labels <- c(
@@ -151,35 +92,11 @@ env_vars <- c(
   "poi_total_density_300m",
   "`500_ndvi`"
 )
-source_vars <- c("sound_traffic_share", "sound_natural_share", "sound_human_share")
-control_vars <- c("line_name", "station_type_code", "day_type")
-activity_map <- c(
-  laeq_24h_leq_db_a = "heat_day_mean + heat_night_mean",
-  lday_leq_db_a = "heat_day_mean",
-  lnight_leq_db_a = "heat_night_mean",
-  lpeak_leq_db_a = "heat_peak_mean",
-  linter_peak_leq_db_a = "heat_offpeak_mean"
-)
-
-model_terms <- function(outcome) {
-  activity <- activity_map[[outcome]]
-  list(
-    intercept_only = "1",
-    controls = paste(control_vars, collapse = " + "),
-    environment = paste(env_vars, collapse = " + "),
-    source = paste(source_vars, collapse = " + "),
-    activity = activity,
-    environment_source = paste(c(env_vars, source_vars), collapse = " + "),
-    exposure_domains = paste(c(env_vars, source_vars, activity), collapse = " + "),
-    all_domains_controls = paste(c(control_vars, env_vars, source_vars, activity), collapse = " + ")
-  )
-}
-
 performance <- list()
 fold_records <- list()
 
 for (outcome in outcomes) {
-  terms <- model_terms(outcome)[c("intercept_only", "environment", "source", "environment_source")]
+  terms <- list(environment = paste(env_vars, collapse = " + "))
   needed <- unique(unlist(str_extract_all(paste(terms, collapse = " + "), "`[^`]+`|[A-Za-z0-9_]+")))
   needed <- str_remove_all(needed, "`")
   needed <- setdiff(needed, c("1"))

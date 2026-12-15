@@ -114,7 +114,10 @@ od <- readout(a43, "omit_one_date"); de <- readout(a43, "date_error_replicates")
 fs <- readout(a43, "full_sample"); oe <- readout(a43, "omit_one_entrance") %>% arrange(omitted)
 o42 <- readout(a42, "night_gain_omit_one") %>% arrange(omitted)
 stopifnot(identical(oe$omitted, o42$omitted), max(abs(oe$night_gain_over_full - o42$gain_over_full)) < 1e-10)
-stopifnot(nrow(od) == 25, sum(od$omitted_entrances) == 109, all(od$entrances + od$omitted_entrances == 109),
+stopifnot(nrow(od) == 24, sum(od$omitted_entrances) == 109, all(od$entrances + od$omitted_entrances == 109),
+  !as.Date("2025-07-25") %in% od$measurement_date,
+  od$omitted_entrances[od$measurement_date == as.Date("2025-07-24")] ==
+    1 + sum(d$master$measurement_date == as.Date("2025-07-24")),
   abs(fs$night_gain_over_full - g37$period_gain_joint[10]) < 1e-10, nrow(de) == 8000, all(de$product_gap_pp >= -1e-10),
   all(de$observed_list_gap_pp >= -1e-10), all(abs(tapply(df$inclusion_frequency, paste(df$scenario, df$period), sum) - 10) < 1e-10))
 checks <- tibble(check = c("Independent score reconstruction", "Independent coverage reconstruction", "Source proportions and period lengths",
@@ -128,6 +131,6 @@ checks <- tibble(check = c("Independent score reconstruction", "Independent cove
     "all 24 scenario-period totals equal 10", "analytical invariant verified", "all five periods verified",
     paste("max indicator error", signif(max_indicator_error, 3)), paste("max coverage error", signif(max_statutory_error, 3)),
     paste("max cell error", signif(max_profile_error, 3)), "6 shared, 4 day-only, 4 night-only; gains identical at sizes 1-30",
-    "25 omissions; 8,000 period simulations; totals equal 10"))
+    "24 WAV start dates omitted in turn; 8,000 period simulations; totals equal 10"))
 write_csv(checks, file.path(root, a39, "outcome/integrated_verification.csv"))
 print(checks, width = Inf)

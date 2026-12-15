@@ -2,12 +2,12 @@ suppressPackageStartupMessages(library(tidyverse))
 script <- sub("^--file=", "", grep("^--file=", commandArgs(FALSE), value = TRUE)[1])
 root <- "intermediate"
 source(file.path("code", "shared", "helpers.R"))
-d <- load_p11(root)
+d <- with_start_dates(load_p11(root), root)
 out <- file.path(root, "analysis_43_recording_dates/outcome")
 n <- nrow(d$master); periods <- p11_periods()[c("day", "night")]
 dates <- d$master %>% count(measurement_date, name = "entrances") %>% mutate(date_id = row_number())
 date_id <- dates$date_id[match(d$master$measurement_date, dates$measurement_date)]
-stopifnot(nrow(dates) == 25, sum(dates$entrances) == n, !anyNA(date_id))
+stopifnot(nrow(dates) == 24, sum(dates$entrances) == n, !anyNA(date_id))
 A <- matrix(d$panel$pop_heat_50m, nrow = n, byrow = TRUE); L <- d$levels; E <- 10^(L / 10)
 rk <- function(v) rank(-v, ties.method = "first")
 traffic <- lapply(periods, function(h) rowMeans(d$groups[, h + 1, drop = FALSE] == "traffic"))
@@ -55,8 +55,8 @@ for (q in seq_len(nrow(scenarios))) {
   cfg <- scenarios[q, ]; counts <- matrix(0, n, length(periods)); rr <- vector("list", B * length(periods)); ix <- 0L
   log_sd <- sqrt(log(1 + cfg$activity_cv^2))
   for (b in seq_len(B)) {
-    zL <- sqrt(cfg$date_share) * matrix(rnorm(25)[date_id], n, 24) + sqrt(1 - cfg$date_share) * matrix(rnorm(n * 24), n, 24)
-    zA <- sqrt(cfg$date_share) * matrix(rnorm(25)[date_id], n, 24) + sqrt(1 - cfg$date_share) * matrix(rnorm(n * 24), n, 24)
+    zL <- sqrt(cfg$date_share) * matrix(rnorm(nrow(dates))[date_id], n, 24) + sqrt(1 - cfg$date_share) * matrix(rnorm(n * 24), n, 24)
+    zA <- sqrt(cfg$date_share) * matrix(rnorm(nrow(dates))[date_id], n, 24) + sqrt(1 - cfg$date_share) * matrix(rnorm(n * 24), n, 24)
     Ep <- 10^((L + cfg$level_sd * zL) / 10); Ap <- A * exp(log_sd * zA - log_sd^2 / 2)
     for (pp in seq_along(periods)) {
       h <- periods[[pp]] + 1; joint <- rowSums((Ap * Ep)[, h, drop = FALSE])

@@ -2,7 +2,7 @@
 """Single data entry: extract the analysis tables from the Mendeley Data workbook.
 
 Reads   data/Shenyang_metro_entrance_integrated_data.xlsx
-Writes  intermediate/clean/<table>.csv  for the four tables the analysis reads
+Writes  intermediate/clean/<table>.csv  for the tables the analysis reads
 
 Each cell is written exactly as the workbook stores it (integers without a
 decimal point, other numbers in their shortest round-trip form, blanks empty),
@@ -24,6 +24,9 @@ OUT = ROOT / "intermediate" / "clean"
 
 # workbook sheet -> clean-table file name the analysis modules read
 SHEETS = {
+    "recording_dates": "recording_dates.csv",
+    "weekday_activity": "weekday_activity.csv",
+    "matched_activity": "matched_activity.csv",
     "station_master": "station_master.csv",
     "station_hour_panel": "station_hour_panel.csv",
     "noise_metrics_station": "noise_metrics_station.csv",
@@ -49,10 +52,18 @@ def cell_text(v) -> str:
 
 def main() -> None:
     if not XLSX.exists():
-        sys.exit(f"Workbook not found: {XLSX}\nDownload it from Mendeley Data (DOI 10.17632/7rwt35tchz) and place it in data/ — see data/README.md")
+        sys.exit(f"Missing workbook: {XLSX}\nSee data/README.md for the required version.")
     OUT.mkdir(parents=True, exist_ok=True)
     wb = openpyxl.load_workbook(XLSX, read_only=True, data_only=True)
     SHEETS.update({"validation_clips":"../validation_clips.csv", "collocation_pairs":"../collocation_pairs.csv"})
+    missing = sorted(set(SHEETS) - set(wb.sheetnames))
+    if missing:
+        wb.close()
+        sys.exit(
+            "This analysis needs the revised 11-sheet workbook. "
+            f"Missing sheets: {', '.join(missing)}. "
+            "For Mendeley Data version 2 use commit 6804786. See data/README.md."
+        )
     for sheet, fname in SHEETS.items():
         ws = wb[sheet]
         rows = ws.iter_rows(values_only=True)
@@ -67,6 +78,7 @@ def main() -> None:
                 w.writerow([cell_text(c) for c in r])
                 n += 1
         print(f"  {sheet:24s} -> intermediate/clean/{fname}  ({n} rows x {len(header)} cols)")
+    wb.close()
 
 
 if __name__ == "__main__":

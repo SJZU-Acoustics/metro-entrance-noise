@@ -89,3 +89,18 @@ p11_save <- function(outputs, out, d, script, root) {
   write_csv(hashes, file.path(out, "input_sha256.csv"))
   writeLines(capture.output(sessionInfo()), file.path(out, "session_info.txt"))
 }
+
+with_start_dates <- function(d, root) {
+  # Use WAV start dates for grouping only. Keep the original station dates and
+  # activity day types in the panel, including the Thursday/Friday pair at M_99.
+  inventory <- file.path(root, "data/clean/recording_dates.csv")
+  inv <- read_csv(inventory, show_col_types = FALSE) %>% arrange(station_key)
+  start_date <- as.Date(inv$start_date)
+  stopifnot(identical(inv$station_key, d$master$station_key), !anyNA(start_date),
+    identical(inv$station_key[start_date != d$master$measurement_date], "M_99"),
+    start_date[inv$station_key == "M_99"] == as.Date("2025-07-24"))
+  d$master$measurement_date <- start_date
+  d$input_hashes <- bind_rows(d$input_hashes, tibble(file = basename(inventory),
+    sha256 = digest::digest(file = inventory, algo = "sha256")))
+  d
+}

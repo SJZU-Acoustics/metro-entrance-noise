@@ -12,28 +12,7 @@ fig <- file.path(w, 'figures'); tab <- file.path(w, 'tables'); out <- 'intermedi
 blue <- '#0072B2'; orange <- '#E69F00'; green <- '#009E73'; red <- '#D55E00'; sky <- '#56B4E9'; pink <- '#CC79A7'
 three <- theme(axis.title = element_text(size = 9), axis.text = element_text(size = 8), legend.text = element_text(size = 8))
 
-# Figure 1. Screening procedure; blocks follow the three Results subsections.
-box <- tibble(xmin = c(4, 4, 62, 120, 4), xmax = c(174, 58, 116, 174, 174), ymin = c(64, 16, 16, 16, 1), ymax = c(77, 56, 56, 56, 10))
-steps <- tibble(x = c(31, 89, 147), head = c('RQ1  Select entrances', 'RQ2  Characterise sources', 'RQ3  Qualify the list'),
-  ask = c('Which entrances, in which period?', 'Which sources, at which hours?', 'How stable is the selection?'),
-  items = c('24-hour and period indices\nLevel, activity and joint rules\nHourly or period alignment\nList sizes 1–30\nFixed limit values',
-    'Day and night priority lists\nHourly source groups\nWhole network and random sets\nList sizes 1–30',
-    'Errors shared across hours\nErrors shared across dates\nOmitted entrances and dates'))
-arrow_small <- grid::arrow(length = grid::unit(1.6, 'mm'), type = 'closed')
-g <- ggplot() + geom_rect(data = box[1:4, ], aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax), fill = 'white', colour = 'black', linewidth = .35) +
-  geom_rect(data = box[5, ], aes(xmin = xmin, xmax = xmax, ymin = ymin, ymax = ymax), fill = 'white', colour = 'black', linewidth = .35, linetype = 2) +
-  annotate('text', x = 89, y = 73, label = 'Network survey', fontface = 'bold', size = 9 / .pt, family = 'Helvetica') +
-  annotate('text', x = 89, y = 67.6, label = '109 metro entrances, 24 hourly records each: sound level, activity proxy and classified sound source', size = 8.5 / .pt, family = 'Helvetica') +
-  geom_text(data = steps, aes(x, 51.5, label = head), fontface = 'bold', size = 9 / .pt, family = 'Helvetica') +
-  geom_text(data = steps, aes(x, 45.5, label = ask), fontface = 'italic', size = 8.5 / .pt, family = 'Helvetica') +
-  geom_text(data = steps, aes(x - 23, 41, label = items), hjust = 0, vjust = 1, lineheight = 1.12, size = 8.5 / .pt, family = 'Helvetica') +
-  geom_segment(data = steps, aes(x = x, xend = x, y = 64, yend = 56.4), arrow = arrow_small, linewidth = .35) +
-  annotate('segment', x = c(58, 116), xend = c(61.6, 119.6), y = 36, yend = 36, arrow = arrow_small, linewidth = .35) +
-  geom_segment(data = steps, aes(x = x, xend = x, y = 16, yend = 10.4), arrow = arrow_small, linewidth = .35) +
-  annotate('text', x = 89, y = 5.5, label = 'Screening list with a source profile and a stated stability, for site investigation', size = 8.5 / .pt, family = 'Helvetica') +
-  coord_cartesian(xlim = c(0, 178), ylim = c(0, 78), expand = FALSE) + theme_void() + theme(plot.background = element_rect(fill = 'white', colour = NA))
-ggsave(file.path(fig, 'framework.png'), g, width = 178 / 25.4, height = 78 / 25.4, units = 'in', dpi = 600, bg = 'white')
-
+source("code/decision_diagram.R")
 # Figure 2. Existing road cache is immutable background; data remain canonical.
 sm <- read_csv(file.path(e, 'data/clean/station_master.csv'), show_col_types = FALSE)
 map <- sm %>% transmute(station_key, x = lng_round, y = lat_round, valid = station_key %in% d$master$station_key)
@@ -153,7 +132,7 @@ rule_table <- function(def, ms = methods, labs = methodlabel) { v <- filter(rule
   as.data.frame(do.call(rbind, lapply(seq_along(ms), function(j) { a <- filter(v, method == ms[j], period == 'day'); b <- filter(v, method == ms[j], period == 'night')
     c(labs[j], a$overlap, fmt(100 * a$fraction_index), b$overlap, fmt(100 * b$fraction_index)) }))) %>%
     setNames(c('Selection rule', 'Day shared', 'Day coverage (\\%)', 'Night shared', 'Night coverage (\\%)')) }
-tex(rule_table('primary'), file.path(tab, 'selection.tex'))
+source('code/decision_tables.R', local = new.env(parent = environment()))
 tex(rule_table('statutory', c(methods, 'other_definition_joint'), c(methodlabel, 'Primary-period joint')), file.path(tab, 'si/period_definition.tex'))
 ex <- rd(a40, 'exceedance') %>% select(reference, limit_period, value_db, definition, n_above) %>% pivot_wider(names_from = definition, values_from = n_above)
 tex(data.frame(Reference = ex$reference, Indicator = recode(ex$limit_period, day = 'Day level', night = 'Night level', lden = '$L_\\mathrm{den}$'), Value = ex$value_db,
@@ -210,7 +189,7 @@ v <- read_csv(vpath, show_col_types = FALSE) %>% filter(subset %in% c('all', 'ni
 tex(data.frame(Resolution = ifelse(v$level == 'group', 'Four groups', 'Twelve categories'), Label = ifelse(v$task == 'pri', 'Primary', 'Secondary'), Subset = ifelse(v$subset == 'all', 'All clips', 'Night'), N = v$N_valid_majority,
   Accuracy = sprintf('%.3f', v$accuracy), Kappa = sprintf('%.3f', v$kappa)), file.path(tab, 'si/validation.tex'), 'lllrrr')
 cv <- read_csv(cvpath, show_col_types = FALSE)
-mod <- c(intercept_only = 'Intercept', environment = 'Context', source = 'Source', environment_source = 'Context + source')
+mod <- c(environment = 'Context')
 periodlab <- c(laeq_24h_leq_db_a = '24 h', lday_leq_db_a = 'Day', lnight_leq_db_a = 'Night', lpeak_leq_db_a = 'Peak', linter_peak_leq_db_a = 'Inter-peak')
 cv <- cv %>% filter(model %in% names(mod), outcome %in% names(periodlab)) %>% arrange(match(outcome, names(periodlab)), match(model, names(mod)))
 tex(data.frame(Period = unname(periodlab[cv$outcome]), Model = unname(mod[cv$model]), Predictors = cv$p, Adjusted = sprintf('%.3f', ifelse(abs(cv$adj_r2) < 1e-12, 0, cv$adj_r2)), RMSE = paste0(sprintf('%.2f', cv$cv_rmse_mean), ' $\\pm$ ', sprintf('%.2f', cv$cv_rmse_sd))), file.path(tab, 'si/context.tex'), 'llrrr')
