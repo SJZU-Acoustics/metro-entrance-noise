@@ -33,7 +33,7 @@ ind <- rd(a40, 'indicators')
 lev <- ind %>% select(station_key, Day = lday, Night = lnight) %>% pivot_longer(-station_key, names_to = 'period', values_to = 'level')
 pc <- ggplot(lev, aes(level, colour = period, linetype = period)) + geom_vline(xintercept = c(55, 70), colour = c(blue, orange), linewidth = .35, linetype = 3) +
   stat_bin(geom = 'step', binwidth = 2, boundary = 0, position = 'identity', linewidth = .6, direction = 'mid') +
-  scale_colour_manual(values = c(Day = orange, Night = blue)) + scale_linetype_manual(values = c(Day = 1, Night = 2)) +
+  scale_colour_manual(values = c(Day = orange, Night = blue)) + scale_linetype_manual(values = c(Day = 'solid', Night = '22')) +
   scale_x_continuous(limits = c(44, 80), breaks = seq(45, 75, 10)) + scale_y_continuous(expand = expansion(mult = c(0, .05))) +
   labs(x = 'Period sound level (dB(A))', y = 'Number of entrances') + p11_theme() + theme(legend.key.width = grid::unit(7, 'mm'))
 p11_png(((pa | pb | pc) + plot_annotation(tag_levels = 'a')) & three, file.path(fig, 'study.png'), 76)
@@ -43,14 +43,14 @@ x <- rd(a37, 'coverage')
 ref <- x %>% filter(method == 'period_joint') %>% select(definition, period, budget, reference = fraction_index)
 x <- left_join(x, ref, by = c('definition', 'period', 'budget')) %>% mutate(gap = 100 * (reference - fraction_index), shared = overlap / budget)
 cols <- c(full_level = blue, period_level = sky, full_joint = red, period_product = green)
-labs_m <- c(full_level = '24 h level', period_level = 'Period level', full_joint = '24 h joint', period_product = 'Period product')
+labs_m <- c(full_level = '24 h sound level', period_level = 'Period sound level', full_joint = '24 h coupled score', period_product = 'Uncoupled baseline')
 plab <- c(day = 'Day', night = 'Night', peak = 'Peak', offpeak = 'Inter-peak')
 curve <- function(p, metric) ggplot(filter(x, definition == 'raw50', period == p, method %in% names(cols)) %>% mutate(method = factor(method, names(cols))),
     aes(budget, .data[[metric]], colour = method, linetype = method)) +
   geom_vline(xintercept = 10, colour = 'grey70', linewidth = .25) + geom_line(linewidth = .6) +
   scale_colour_manual(values = cols, labels = labs_m) + scale_linetype_manual(values = c(full_level = 2, period_level = 3, full_joint = 1, period_product = 4), labels = labs_m) +
   scale_x_continuous(breaks = c(1, 5, 10, 20, 30)) +
-  labs(x = 'Number of selected entrances', y = paste0(plab[[p]], ifelse(metric == 'gap', ': index coverage gap (pp)', ': shared fraction of list'))) +
+  labs(x = 'Number of selected entrances', y = paste0(plab[[p]], ifelse(metric == 'gap', ': index-capture gap (pp)', ': shortlist overlap (fraction)'))) +
   (if (metric == 'gap') scale_y_continuous(limits = c(0, 15), breaks = c(0, 3, 6, 9, 12, 15), expand = expansion(mult = c(0, .03))) else scale_y_continuous(limits = c(0, 1), breaks = seq(0, 1, .25))) + p11_theme()
 four <- function(p1, p2) ((curve(p1, 'shared') | curve(p2, 'shared')) / (curve(p1, 'gap') | curve(p2, 'gap'))) + plot_layout(guides = 'collect') + plot_annotation(tag_levels = 'a')
 p11_png(four('day', 'night') & theme(legend.position = 'top'), file.path(fig, 'selection.png'))
@@ -79,8 +79,8 @@ prof_panel <- function(p) {
   z <- pr %>% transmute(rule = factor(rule, c('joint', 'level')), budget, share = 100 * if (p == 'day') day_day else night_night)
   ggplot(z, aes(budget, share)) + geom_ribbon(data = filter(rr, period == p), aes(budget, ymin = 100 * random_q025, ymax = 100 * random_q975), inherit.aes = FALSE, fill = 'grey85') +
     geom_hline(yintercept = 100 * net$share[net$period == p], linewidth = .35, linetype = 3) + geom_vline(xintercept = 10, colour = 'grey70', linewidth = .25) +
-    geom_line(aes(colour = rule, linetype = rule), linewidth = .6) + scale_colour_manual(values = c(joint = red, level = blue), labels = c('Joint list', 'Level list')) +
-    scale_linetype_manual(values = c(joint = 1, level = 2), labels = c('Joint list', 'Level list')) + scale_x_continuous(breaks = c(1, 5, 10, 20, 30)) +
+    geom_line(aes(colour = rule, linetype = rule), linewidth = .6) + scale_colour_manual(values = c(joint = red, level = blue), labels = c('Coupled-score list', 'Sound-level list')) +
+    scale_linetype_manual(values = c(joint = 1, level = 2), labels = c('Coupled-score list', 'Sound-level list')) + scale_x_continuous(breaks = c(1, 5, 10, 20, 30)) +
     scale_y_continuous(limits = c(0, 100), breaks = seq(0, 100, 20), expand = expansion(mult = c(0, .02))) +
     labs(x = 'Number of selected entrances', y = paste0(plab[[p]], ': traffic share of hours (%)')) + p11_theme()
 }
@@ -112,7 +112,7 @@ prod_panel <- function(p) ggplot(filter(x, period == p, method == 'period_produc
   geom_vline(xintercept = 10, colour = 'grey70', linewidth = .25) + geom_line(linewidth = .6) + scale_colour_manual(values = dcols, labels = dlab) +
   scale_linetype_manual(values = c(1, 2, 3, 4), labels = dlab) + scale_x_continuous(breaks = c(1, 5, 10, 20, 30)) +
   scale_y_continuous(limits = c(0, 1.6), breaks = c(0, .5, 1, 1.5), expand = expansion(mult = c(0, .03))) +
-  labs(x = 'Number of selected entrances', y = paste0(plab[[p]], ': product coverage gap (pp)')) + p11_theme()
+  labs(x = 'Number of selected entrances', y = paste0(plab[[p]], ': baseline capture gap (pp)')) + p11_theme()
 p11_png(((prod_panel('day') | prod_panel('night')) + plot_layout(guides = 'collect') + plot_annotation(tag_levels = 'a')) & theme(legend.position = 'top'), file.path(fig, 'si/product_definitions.png'), 100)
 
 # Plain table bodies; captions stay in the display scaffolds.
@@ -126,14 +126,14 @@ tex <- function(dat, path, align = NULL) {
 fmt <- function(v, k = 2) { r <- sign(v) * floor(abs(v) * 10^k + .5 + 1e-8) / 10^k; r[r == 0] <- 0; sprintf(paste0('%.', k, 'f'), r) }
 rng <- function(a, b, k = 1) ifelse(fmt(a, k) == fmt(b, k), fmt(a, k), paste0(fmt(a, k), '--', fmt(b, k)))
 methods <- c('full_level', 'period_level', 'lden_level', 'period_activity', 'full_joint', 'day_joint', 'period_product', 'period_joint')
-methodlabel <- c('24 h level', 'Period level', '$L_\\mathrm{den}$', 'Period activity', '24 h joint', 'Daytime joint', 'Period product', 'Period joint')
+methodlabel <- c('24 h sound level', 'Period sound level', '$L_\\mathrm{den}$', 'Period activity', '24 h coupled score', 'Daytime coupled score', 'Period uncoupled baseline', 'Period coupled score')
 rules <- rd(a40, 'rules')
 rule_table <- function(def, ms = methods, labs = methodlabel) { v <- filter(rules, definition == def, budget == 10)
   as.data.frame(do.call(rbind, lapply(seq_along(ms), function(j) { a <- filter(v, method == ms[j], period == 'day'); b <- filter(v, method == ms[j], period == 'night')
     c(labs[j], a$overlap, fmt(100 * a$fraction_index), b$overlap, fmt(100 * b$fraction_index)) }))) %>%
-    setNames(c('Selection rule', 'Day shared', 'Day coverage (\\%)', 'Night shared', 'Night coverage (\\%)')) }
+    setNames(c('Selection rule', 'Day overlap', 'Day capture (\\%)', 'Night overlap', 'Night capture (\\%)')) }
 source('code/decision_tables.R', local = new.env(parent = environment()))
-tex(rule_table('statutory', c(methods, 'other_definition_joint'), c(methodlabel, 'Primary-period joint')), file.path(tab, 'si/period_definition.tex'))
+tex(rule_table('statutory', c(methods, 'other_definition_joint'), c(methodlabel, 'Primary-period coupled score')), file.path(tab, 'si/period_definition.tex'))
 ex <- rd(a40, 'exceedance') %>% select(reference, limit_period, value_db, definition, n_above) %>% pivot_wider(names_from = definition, values_from = n_above)
 tex(data.frame(Reference = ex$reference, Indicator = recode(ex$limit_period, day = 'Day level', night = 'Night level', lden = '$L_\\mathrm{den}$'), Value = ex$value_db,
   Primary = ex$primary, Statutory = ifelse(is.na(ex$statutory), '--', ex$statutory)) %>% setNames(c('Reference', 'Indicator', 'Value (dB)', 'Above, primary', 'Above, statutory')), file.path(tab, 'si/benchmarks.tex'), 'llrrr')
@@ -146,10 +146,10 @@ ps <- rd(a41, 'profile_by_size') %>% filter(rule == 'joint', source == 'traffic'
 rq <- rd(a41, 'random_reference') %>% filter(source == 'traffic', budget %in% ps$budget) %>% transmute(budget, period, r = rng(100 * random_q025, 100 * random_q975)) %>% pivot_wider(names_from = period, values_from = r)
 tex(data.frame(Size = ps$budget, DD = fmt(100 * ps$day_day, 1), DN = fmt(100 * ps$day_night, 1), ND = fmt(100 * ps$night_day, 1), NN = fmt(100 * ps$night_night, 1), Time = fmt(100 * ps$temporal_component, 1),
   Membership = fmt(100 * ps$membership_component, 1), Total = fmt(100 * ps$total_difference, 1), `Random, day` = rq$day[match(ps$budget, rq$budget)], `Random, night` = rq$night[match(ps$budget, rq$budget)], check.names = FALSE), file.path(tab, 'si/profile_size.tex'))
-# Period product at ten entrances under each activity definition, with the entrance-level alignment ratio.
+# Uncoupled baseline at ten entrances under each activity definition, with the entrance-level alignment ratio.
 al <- rd(a40, 'alignment_summary')
 a <- filter(x, budget == 10, method == 'period_product') %>% left_join(al, by = c('definition', 'period')) %>% arrange(match(definition, c('raw50', 'raw20', 'sqrt50', 'cap50')), match(period, c('day', 'peak', 'offpeak', 'night')))
-tex(data.frame(Definition = unname(dlab[a$definition]), Period = unname(plab[a$period]), Shared = a$overlap, Joint = fmt(100 * a$reference), Product = fmt(100 * a$fraction_index), Gap = fmt(a$gap, 3),
+tex(data.frame(Definition = unname(dlab[a$definition]), Period = unname(plab[a$period]), Overlap = a$overlap, Coupled = fmt(100 * a$reference), Baseline = fmt(100 * a$fraction_index), Gap = fmt(a$gap, 3),
   Ratio = fmt(a$ratio_median), Range = rng(a$ratio_min, a$ratio_max, 2)), file.path(tab, 'si/product.tex'), 'llrrrrrr')
 cs <- rd(a42, 'class_summary')
 vars <- c(lday = 'Daytime level (dB(A))', lnight = 'Night-time level (dB(A))', night_minus_day = 'Night minus day (dB)', activity_day = 'Daytime activity index ($10^3$)', activity_night = 'Night-time activity index ($10^3$)',
@@ -163,7 +163,7 @@ for (cl in c('shared', 'day_only', 'night_only', 'other')) ct[[c(shared = 'Day a
 writeLines(c('\\begin{tabular}{lrrrr}', '\\toprule', paste0(paste(names(ct), collapse = ' & '), ' \\\\'), '\\midrule', apply(ct, 1, function(r) paste0(paste(r, collapse = ' & '), ' \\\\')), '\\bottomrule', '\\end{tabular}'), file.path(tab, 'si/priority_classes.tex'))
 m <- rd(a35, 'disjoint_summary') %>% filter(comparison %in% c('L24_1dB', 'day_night_1dB', 'L24_context', 'day_night_context'))
 ml <- c(L24_1dB = '24 h level', day_night_1dB = '24 h, day and night levels', L24_context = '24 h level and context', day_night_context = 'All three levels and context')
-tex(data.frame(Matching = unname(ml[m$comparison]), Pairs = m$pairs, Median = fmt(m$median_tv_hours, 1), Six = m$tv_ge6), file.path(tab, 'si/matching.tex'))
+tex(data.frame(Matching = unname(ml[m$comparison]), Pairs = m$pairs, Median = fmt(m$median_tv_hours, 1), Six = m$tv_ge6) %>% setNames(c('Matching', 'Pairs', 'Median (h)', 'Pairs $\\ge 6$\\,h')), file.path(tab, 'si/matching.tex'))
 su <- rd(a38, 'source_summary') %>% filter(sample == 'all109', label == 'source_group', period %in% c('day', 'night')) %>% arrange(period, match(source, src_order))
 tex(data.frame(Period = str_to_title(su$period), Source = str_to_title(su$source), Hours = su$total_hours, Sites = su$sites_present, Share = fmt(100 * su$mean_share, 1), LOO = rng(100 * su$loo_min, 100 * su$loo_max)), file.path(tab, 'si/source_sensitivity.tex'), 'llrrrr')
 # Error scenarios: persistent component shared within an entrance (analysis 39) or within a recording date (analysis 43).
@@ -171,11 +171,11 @@ s1 <- sim %>% filter(period %in% c('day', 'night')) %>% transmute(within = 'Entr
 s2 <- rd(a43, 'date_error_summary') %>% transmute(within = 'Date', scale, share = date_share, period, observed_overlap_mean, observed_overlap_q05, observed_overlap_q95, observed_list_gap_pp_mean, product_gap_pp_mean)
 s <- bind_rows(s1, s2) %>% arrange(match(within, c('Entrance', 'Date')), scale, share, period)
 tex(data.frame(Within = s$within, Error = ifelse(s$scale == 'main', '1 dB / 20\\%', '2 dB / 30\\%'), Shared = sprintf('%.0f\\%%', 100 * s$share), Period = str_to_title(s$period), Retained = fmt(s$observed_overlap_mean),
-  Range = paste0(s$observed_overlap_q05, '--', s$observed_overlap_q95), Loss = fmt(s$observed_list_gap_pp_mean), Product = fmt(s$product_gap_pp_mean)) %>% setNames(c('Shared within', 'Error', 'Shared', 'Period', 'Retained', 'Range', 'Loss', 'Product gap')), file.path(tab, 'si/errors.tex'), 'lllrrrrr')
+  Range = paste0(s$observed_overlap_q05, '--', s$observed_overlap_q95), Loss = fmt(s$observed_list_gap_pp_mean), Product = fmt(s$product_gap_pp_mean)) %>% setNames(c('Shared within', 'Error', 'Shared', 'Period', 'Retained', 'Range', 'Capture loss', 'Baseline gap')), file.path(tab, 'si/errors.tex'), 'lllrrrrr')
 # Omission checks: one listed entrance or one recording date removed, then reselection.
 fs <- rd(a43, 'full_sample'); oe <- rd(a43, 'omit_one_entrance'); od <- rd(a43, 'omit_one_date')
-q <- tribble(~col, ~label, ~k, 'night_gain_over_full', 'Night gain over 24 h joint list (pp)', 2, 'night_shared_with_full', 'Night entrances shared with 24 h joint list', 0,
-  'night_shared_with_level', 'Night entrances shared with night level list', 0, 'night_product_gap', 'Night period-product gap (pp)', 2, 'day_product_gap', 'Day period-product gap (pp)', 2,
+q <- tribble(~col, ~label, ~k, 'night_gain_over_full', 'Night capture gain over 24 h coupled list (pp)', 2, 'night_shared_with_full', 'Night overlap with 24 h coupled list', 0,
+  'night_shared_with_level', 'Night overlap with night sound-level list', 0, 'night_product_gap', 'Night uncoupled-baseline gap (pp)', 2, 'day_product_gap', 'Day uncoupled-baseline gap (pp)', 2,
   'day_traffic_share', 'Traffic share of daytime list (\\%)', 1, 'night_traffic_share', 'Traffic share of night list (\\%)', 1)
 tex(data.frame(Quantity = q$label, All = map2_chr(q$col, q$k, ~fmt(fs[[.x]], .y)), Entrance = map2_chr(q$col, q$k, ~rng(min(oe[[.x]]), max(oe[[.x]]), .y)),
   Date = map2_chr(q$col, q$k, ~rng(min(od[[.x]]), max(od[[.x]]), .y))) %>% setNames(c('Quantity', 'All entrances', 'One entrance omitted', 'One date omitted')), file.path(tab, 'si/omissions.tex'))
